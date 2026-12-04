@@ -412,6 +412,15 @@ class ObsahArgumentParser(argparse.ArgumentParser):
         self.register('action', 'append_unique', AppendUniqueAction)
         self.register('action', 'remove', RemoveAction)
 
+    def _check_value(self, action, value):
+        # argparse normally checks the converted value as a whole. List types
+        # need each element checked instead, retaining the usual choices/help.
+        if action.type == 'CommaSeparatedList':
+            for item in value:
+                super()._check_value(action, item)
+        else:
+            super()._check_value(action, value)
+
     def exit(self, status=0, message=None):
         if message is not None and not message.endswith("\n"):
             message += "\n"

@@ -244,6 +244,7 @@ Variables can have a ``type`` field (`argparse type`_) to validate user input. O
 * ``File`` - Accepts only existing files
 * ``AbsolutePath`` - Accepts only absolute paths
 * ``Boolean`` - Accepts true/false or 1/0
+* ``CommaSeparatedList`` - Parses a nonempty comma-separated list of strings, trims whitespace, and removes duplicates while preserving order
 * ``FQDN`` - Validates fully qualified domain names
 * ``HTTPUrl`` - Validates HTTP/HTTPS URLs
 * ``IP`` - Accepts a single IPv4/IPv6 address or a CIDR network prefix
@@ -281,6 +282,36 @@ You can restrict a variable to a specific set of values using ``choices`` (`argp
         help: Logging destination
 
 This will restrict the ``--logging`` parameter to only accept ``journal`` or ``file`` as values.
+
+Comma-separated lists
+"""""""""""""""""""""
+
+Use ``type: CommaSeparatedList`` to accept a complete list in a single argument:
+
+.. code-block:: yaml
+
+    variables:
+      formats:
+        type: CommaSeparatedList
+        choices:
+          - json
+          - yaml
+          - text
+        help: Complete comma-separated list of output formats
+
+Calling ``obsah export --formats json,yaml`` passes
+``{"formats": ["json", "yaml"]}`` to Ansible. When ``choices`` is provided,
+each list element must be one of the allowed values.
+
+Whitespace around entries is stripped, and duplicates are removed in first-seen
+order. Empty lists and empty entries (such as ``json,,yaml`` or ``json,``) are
+rejected. Values are case-sensitive; quoting and escaping embedded commas are
+not supported. Quote the argument in the shell if it contains spaces.
+
+Use the default ``store`` action (or omit ``action``) for whole-list replacement.
+Repeated occurrences of the option use the last supplied list. With parameter
+persistence enabled, supplying the option replaces the persisted list; omitting
+it reuses the persisted list. Lists are persisted as YAML sequences, not strings.
 
 Destination Override
 """"""""""""""""""""
@@ -444,7 +475,7 @@ Each variable in the ``variables`` mapping can have these fields:
    * - ``type``
      - No
      - argparse + Obsah
-     - Type validator. Obsah types: ``File``, ``AbsolutePath``, ``Boolean``, ``FQDN``, ``HTTPUrl``, ``IP``, ``Port``
+     - Type validator. Obsah types: ``File``, ``AbsolutePath``, ``Boolean``, ``CommaSeparatedList``, ``FQDN``, ``HTTPUrl``, ``IP``, ``Port``
    * - ``choices``
      - No
      - argparse

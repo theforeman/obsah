@@ -49,6 +49,17 @@ class Boolean(BaseType):
         raise ValueError
 
 
+class CommaSeparatedList(BaseType):
+    """
+    A nonempty comma-separated list of unique, whitespace-trimmed strings.
+    """
+    def validate(self, string):
+        items = [item.strip() for item in string.split(',')]
+        if any(not item for item in items):
+            raise argparse.ArgumentTypeError('expected a nonempty comma-separated list without empty entries')
+        return list(dict.fromkeys(items))
+
+
 class AbsolutePath(BaseType):
     """
     Path type, accepting anything that looks like an absolute path
