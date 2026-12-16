@@ -513,7 +513,7 @@ def obsah_argument_parser(application_config=ApplicationConfig, playbooks=None, 
             parser.obsah_dont_persist.add('target')
 
         for variable in playbook.playbook_variables:
-            argument_args = {'help': variable.help_text, 'action': variable.action,
+            argument_args = {'help': variable.help_text or argparse.SUPPRESS, 'action': variable.action,
                              'default': argparse.SUPPRESS}
             if variable.type is not None:
                 argument_args['type'] = variable.type
@@ -522,7 +522,7 @@ def obsah_argument_parser(application_config=ApplicationConfig, playbooks=None, 
             if variable.parameter.startswith('--'):
                 argument_args['dest'] = variable.dest or variable.name
 
-            if application_config.persist_params() and variable.parameter.startswith('--') and variable.persist:
+            if application_config.persist_params() and variable.parameter.startswith('--') and variable.persist and variable.help_text:
                 base_help = argument_args.get('help') or ''
                 help_parts = [base_help, '(persisted)']
 

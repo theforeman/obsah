@@ -1,0 +1,10 @@
+---
+help: Variables without help text
+variables:
+  documented:
+    help: A documented parameter
+  undocumented: {}
+  undocumented_flag:
+    action: store_true
+  undocumented_explicit:
+    parameter: --secret
