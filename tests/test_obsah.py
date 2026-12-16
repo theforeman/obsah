@@ -110,6 +110,12 @@ def test_parser_no_arguments(parser):
      ['--limit', 'testpackage', '-e', '{"automatic": "foo", "mapped": "bar", "obsah_state_path": "/var/lib/obsah"}']),
     (['dummy', 'testpackage', '--my-list', 'foo', '--my-list', 'bar'],
      ['--limit', 'testpackage', '-e', '{"mapped_list": ["foo", "bar"], "obsah_state_path": "/var/lib/obsah"}']),
+    (['hidden_variables', 'testpackage', '--undocumented', 'foo'],
+     ['--limit', 'testpackage', '-e', '{"obsah_state_path": "/var/lib/obsah", "undocumented": "foo"}']),
+    (['hidden_variables', 'testpackage', '--undocumented-flag'],
+     ['--limit', 'testpackage', '-e', '{"obsah_state_path": "/var/lib/obsah", "undocumented_flag": true}']),
+    (['hidden_variables', 'testpackage', '--secret', 'bar'],
+     ['--limit', 'testpackage', '-e', '{"obsah_state_path": "/var/lib/obsah", "undocumented_explicit": "bar"}']),
 ])
 def test_generate_ansible_args(playbooks_path, parser, cliargs, expected):
     action = cliargs[0]
@@ -195,3 +201,20 @@ def test_obsah_argument_parser_help(fixture_dir, parser):
     if sys.version_info >= (3, 10, 0):
         expected = expected.replace('optional arguments:', 'options:')
     assert expected == parser.format_help()
+
+
+@pytest.fixture
+def hidden_variables_parser(parser):
+    return parser._subparsers._group_actions[0].choices['hidden_variables']
+
+
+def test_variable_with_help_text_in_help(hidden_variables_parser):
+    help_text = hidden_variables_parser.format_help()
+    assert '--documented' in help_text
+    assert 'A documented parameter' in help_text
+
+
+@pytest.mark.parametrize('parameter', ['--undocumented', '--undocumented-flag', '--secret'])
+def test_variable_without_help_text_not_in_help(hidden_variables_parser, parameter):
+    assert parameter not in hidden_variables_parser.format_help()
+    assert parameter not in hidden_variables_parser.format_usage()

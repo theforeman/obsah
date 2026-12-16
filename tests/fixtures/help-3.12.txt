@@ -3,6 +3,7 @@ usage: obsah [-h] action ...
 positional arguments:
   action                which action to execute
     dummy               Short description
+    hidden_variables    Variables without help text
     include_child
     include_cycle_a
     include_cycle_b
