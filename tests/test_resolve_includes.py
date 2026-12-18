@@ -23,16 +23,21 @@ def make_playbook(playbooks_path, application_config, name):
 
 
 class TestResolveIncludes:
-    def test_external_metadata_uses_its_own_root_and_merges_resets(self, tmp_path):
+    @pytest.mark.parametrize('absolute', [False, True], ids=['relative', 'absolute'])
+    def test_external_metadata_uses_its_own_root_and_merges_resets(self, tmp_path, absolute):
         local = tmp_path / 'development/playbooks'
         external = tmp_path / 'production/playbooks'
+        include = str(external / 'deploy') if absolute else '../../../production/playbooks/deploy'
         documents = {
             local / 'wrapper/metadata.obsah.yaml': {
-                'include': ['common', {'path': '../../../production/playbooks/deploy/metadata.obsah.yaml',
-                                       'root': '../../../production/playbooks'}],
+                'include': ['common', include],
             },
             local / 'common/metadata.obsah.yaml': {'variables': {'local_option': {'help': 'Local'}}},
-            external / 'deploy/metadata.obsah.yaml': {'include': ['common']},
+            external / 'deploy/metadata.obsah.yaml': {'include': ['common', '../extra']},
+            external / 'extra/metadata.obsah.yaml': {
+                'include': ['../deploy'],
+                'variables': {'extra_option': {'help': 'Extra'}},
+            },
             external / 'common/metadata.obsah.yaml': {
                 'variables': {'external_option': {'help': 'External'}},
                 'constraints': {'required_one_of': [['external_option']]},
@@ -49,22 +54,16 @@ class TestResolveIncludes:
                 return str(local)
 
         playbook = obsah.Playbook(str(local / 'wrapper/wrapper.yaml'), Config)
-        assert {variable.name for variable in playbook.metadata['variables']} == {'local_option', 'external_option'}
+        assert {variable.name for variable in playbook.metadata['variables']} == {'local_option', 'external_option', 'extra_option'}
         assert playbook.metadata['constraints']['required_one_of'] == [['external_option']]
         assert playbook.metadata['reset'] == [['external_option', ['dependent_option']]]
 
     def test_explicit_missing_metadata_fails(self, tmp_path, application_config):
         path = tmp_path / 'wrapper'
         path.mkdir()
-        (path / 'metadata.obsah.yaml').write_text('include:\n  - path: missing.yaml\n    root: .\n')
+        (path / 'metadata.obsah.yaml').write_text('include:\n  - ./missing\n')
         playbook = obsah.Playbook(str(path / 'wrapper.yaml'), application_config)
         with pytest.raises(FileNotFoundError, match='Included metadata file does not exist'):
-            _ = playbook.metadata
-
-    def test_invalid_include_mapping_fails(self, tmp_path, application_config):
-        (tmp_path / 'metadata.obsah.yaml').write_text('include:\n  - path: missing.yaml\n')
-        playbook = obsah.Playbook(str(tmp_path / 'wrapper.yaml'), application_config)
-        with pytest.raises(ValueError, match="containing 'path' and 'root'"):
             _ = playbook.metadata
 
     def test_single_include(self, playbooks_path, application_config):

@@ -143,17 +143,13 @@ class Playbook(object):
             source = self._metadata_path
 
         for include in data.get('include', []):
-            include_root = root
-            if isinstance(include, str):
-                include_path = os.path.join(root, include, self.application_config.metadata_name())
-            elif isinstance(include, Mapping) and {'path', 'root'} <= include.keys():
-                directory = os.path.dirname(source)
-                include_path = os.path.abspath(os.path.join(directory, include['path']))
-                include_root = os.path.abspath(os.path.join(directory, include['root']))
-                if not os.path.isfile(include_path):
-                    raise FileNotFoundError(f"Included metadata file does not exist: {include_path}")
-            else:
-                raise ValueError("Metadata includes must be names or mappings containing 'path' and 'root'")
+            is_path = os.path.isabs(include) or include.startswith(('./', '../'))
+            directory = os.path.dirname(source) if is_path else root
+            include_directory = os.path.abspath(os.path.join(directory, include))
+            include_path = os.path.join(include_directory, self.application_config.metadata_name())
+            include_root = os.path.dirname(include_directory) if is_path else root
+            if is_path and not os.path.isfile(include_path):
+                raise FileNotFoundError(f"Included metadata file does not exist: {include_path}")
             identity = os.path.realpath(include_path)
             if identity in visited:
                 continue
