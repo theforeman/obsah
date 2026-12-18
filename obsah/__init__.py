@@ -131,22 +131,36 @@ class Playbook(object):
             data = {}
         return data
 
-    def _resolve_includes(self, data, visited=None):
+    def _resolve_includes(self, data, visited=None, root=None, source=None):
         """
         Recursively resolve includes, merging variables and constraints.
         """
         if visited is None:
-            visited = set()
+            visited = {os.path.realpath(self._metadata_path)}
+        if root is None:
+            root = self.application_config.playbooks_path()
+        if source is None:
+            source = self._metadata_path
 
         for include in data.get('include', []):
-            if include in visited:
+            is_path = os.path.isabs(include) or include.startswith(('./', '../'))
+            directory = os.path.dirname(source) if is_path else root
+            include_directory = os.path.abspath(os.path.join(directory, include))
+            include_path = os.path.join(include_directory, self.application_config.metadata_name())
+            include_root = os.path.dirname(include_directory) if is_path else root
+            if is_path and not os.path.isfile(include_path):
+                raise FileNotFoundError(f"Included metadata file does not exist: {include_path}")
+            identity = os.path.realpath(include_path)
+            if identity in visited:
                 continue
-            visited.add(include)
-            include_path = os.path.join(self.application_config.playbooks_path(), include, self.application_config.metadata_name())
+            visited.add(identity)
             include_data = self._load_metadata_file(include_path)
-            self._resolve_includes(include_data, visited)
+            self._resolve_includes(include_data, visited, root=include_root, source=include_path)
             data['variables'] = _merge_variables(data.get('variables', {}), include_data.get('variables', {}))
             data['constraints'] = _merge_constraints(data.get('constraints', {}), include_data.get('constraints', {}))
+            for rule in include_data.get('reset', []):
+                if rule not in data.setdefault('reset', []):
+                    data['reset'].append(rule)
 
     @property
     def metadata(self) -> Mapping[str, Any]:
